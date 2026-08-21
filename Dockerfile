@@ -20,4 +20,6 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 COPY . .
 
+RUN python import_schedule_txt.py
+
 CMD ["python", "-u", "CHSUBOT.py"]

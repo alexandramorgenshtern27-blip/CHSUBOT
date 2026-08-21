@@ -20,6 +20,8 @@ except Exception:
 from vk_api.bot_longpoll import VkBotEventType, VkBotLongPoll
 from vk_api.keyboard import VkKeyboard, VkKeyboardColor
 
+from import_schedule_txt import load_lessons_from_txt
+
 # ================== НАСТРОЙКИ ==================
 TOKEN = os.getenv(
     "VK_BOT_TOKEN",
@@ -321,7 +323,29 @@ def load_lessons_from_cache():
 def load_lessons():
     fail_reasons = []
 
-    # 1) Официальный API (надежнее всего), если заданы CHSU_LOGIN/CHSU_PASSWORD.
+    # 1) Текстовый файл расписания — основной источник после ручного обновления.
+    lessons = []
+    try:
+        lessons = load_lessons_from_txt()
+    except Exception as exc:
+        fail_reasons.append(f"txt-error:{type(exc).__name__}")
+    if lessons:
+        print(f"Loaded {len(lessons)} lessons from Расписание.txt")
+        return lessons
+    fail_reasons.append("txt-empty")
+
+    # 2) Локальный JSON, если txt ещё не пересобран.
+    lessons = []
+    try:
+        lessons = load_lessons_from_manual_file()
+    except Exception as exc:
+        fail_reasons.append(f"manual-error:{type(exc).__name__}")
+    if lessons:
+        print(f"Loaded {len(lessons)} lessons from manual_schedule.json")
+        return lessons
+    fail_reasons.append("manual-empty")
+
+    # 3) Официальный API, если заданы CHSU_LOGIN/CHSU_PASSWORD.
     lessons = []
     try:
         lessons = load_lessons_from_api()
@@ -331,17 +355,7 @@ def load_lessons():
         return lessons
     fail_reasons.append("api-empty")
 
-    # 2) Локальный ручной источник (самый управляемый).
-    lessons = []
-    try:
-        lessons = load_lessons_from_manual_file()
-    except Exception as exc:
-        fail_reasons.append(f"manual-error:{type(exc).__name__}")
-    if lessons:
-        return lessons
-    fail_reasons.append("manual-empty")
-
-    # 3) Публичная страница расписания.
+    # 4) Публичная страница расписания.
     lessons = []
     try:
         lessons = load_lessons_from_page()
@@ -351,7 +365,7 @@ def load_lessons():
         return lessons
     fail_reasons.append("site-empty")
 
-    # 4) Последний резерв - локальный кэш.
+    # 5) Последний резерв - локальный кэш.
     lessons = []
     try:
         lessons = load_lessons_from_cache()
